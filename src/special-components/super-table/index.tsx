@@ -61,56 +61,65 @@ const CELL_STATE = "group-hover/row:bg-accent group-data-[selected]/row:bg-muted
 
 /* ---------- 表头行内搜索 ---------- */
 
-function HeaderSearch({
+/** 表头搜索输入框（展开态）：隐藏列名占满表头，有值时失焦不折叠 */
+function HeaderSearchInput({
   title,
   value,
-  open,
-  disabled,
-  onOpen,
-  onCollapse,
   onChange,
   onClear,
+  onCollapse,
 }: {
   title: string
   value: string
-  open: boolean
-  disabled: boolean
-  onOpen: () => void
-  /** 收起输入框但保留已输入的过滤条件 */
-  onCollapse: () => void
   onChange: (v: string) => void
   /** 清空关键词并收起 */
   onClear: () => void
+  /** 仅空值时收起 */
+  onCollapse: () => void
 }) {
-  if (open) {
-    return (
-      <div
-        className="ml-auto flex items-center gap-0.5"
-        onClick={(e) => e.stopPropagation()}
+  return (
+    <div
+      className="flex min-w-0 flex-1 items-center gap-0.5"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <Input
+        autoFocus
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={() => {
+          if (!value.trim()) onCollapse()
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") e.currentTarget.blur()
+        }}
+        placeholder={`搜索${title}`}
+        className="h-6 w-full min-w-0 text-xs"
+      />
+      <button
+        type="button"
+        title="清空并关闭"
+        onClick={onClear}
+        className="flex size-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent"
       >
-        <Input
-          autoFocus
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onBlur={onCollapse}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") e.currentTarget.blur()
-          }}
-          placeholder={`搜索${title}`}
-          className="h-6 w-28 text-xs"
-        />
-        <button
-          type="button"
-          title="清空并关闭"
-          onClick={onClear}
-          className="flex size-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent"
-        >
-          <XIcon className="size-3.5" />
-          <span className="sr-only">清空并关闭搜索</span>
-        </button>
-      </div>
-    )
-  }
+        <XIcon className="size-3.5" />
+        <span className="sr-only">清空并关闭搜索</span>
+      </button>
+    </div>
+  )
+}
+
+/** 表头搜索图标（收起态）：有过滤条件时高亮 + 小圆点 */
+function HeaderSearchTrigger({
+  title,
+  value,
+  disabled,
+  onOpen,
+}: {
+  title: string
+  value: string
+  disabled: boolean
+  onOpen: () => void
+}) {
   return (
     <button
       type="button"
@@ -121,7 +130,7 @@ function HeaderSearch({
         onOpen()
       }}
       className={cn(
-        "relative ml-auto flex size-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-40",
+        "relative flex size-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-40",
         value && "text-primary"
       )}
     >
@@ -429,8 +438,13 @@ export function SuperTable() {
                 </TableHead>
               )}
               {COLUMNS.map((col) => {
-                const dir =
-                  sort && sort.key === col.key ? sort.dir : undefined
+                const dir = sort && sort.key === col.key ? sort.dir : undefined
+                // 展开条件：正在输入，或已有过滤关键词（此时失焦也保持展开）
+                const searchOpen =
+                  col.searchable &&
+                  !batchMode &&
+                  ((filters[col.key] ?? "").trim() !== "" ||
+                    activeSearchKey === col.key)
                 return (
                   <TableHead
                     key={col.key}
@@ -447,9 +461,36 @@ export function SuperTable() {
                       !batchMode && "cursor-pointer select-none"
                     )}
                   >
-                    <div className="flex items-center gap-1">
-                      <span className={cn(batchMode && "opacity-60")}>{col.title}</span>
-                      <span className={cn("flex", batchMode && "opacity-40")}>
+                    <div className="flex min-w-0 items-center gap-1">
+                      {/* 搜索在左：收起态为图标，展开态为输入框（隐藏列名腾空间），排序图标始终在右 */}
+                      {col.searchable &&
+                        (searchOpen ? (
+                          <HeaderSearchInput
+                            title={col.title}
+                            value={filters[col.key] ?? ""}
+                            onChange={(v) => setFilter(col.key, v)}
+                            onClear={() => clearFilter(col.key)}
+                            onCollapse={() => setActiveSearchKey(null)}
+                          />
+                        ) : (
+                          <HeaderSearchTrigger
+                            title={col.title}
+                            value={filters[col.key] ?? ""}
+                            disabled={batchMode}
+                            onOpen={() => setActiveSearchKey(col.key)}
+                          />
+                        ))}
+                      {!searchOpen && (
+                        <span className={cn(batchMode && "opacity-60")}>
+                          {col.title}
+                        </span>
+                      )}
+                      <span
+                        className={cn(
+                          "ml-auto flex shrink-0",
+                          batchMode && "opacity-40"
+                        )}
+                      >
                         {dir === "asc" ? (
                           <ChevronUpIcon className="size-3.5" />
                         ) : dir === "desc" ? (
@@ -458,18 +499,6 @@ export function SuperTable() {
                           <ChevronsUpDownIcon className="size-3.5 text-muted-foreground/60" />
                         )}
                       </span>
-                      {col.searchable && (
-                        <HeaderSearch
-                          title={col.title}
-                          value={filters[col.key] ?? ""}
-                          open={activeSearchKey === col.key}
-                          disabled={batchMode}
-                          onOpen={() => setActiveSearchKey(col.key)}
-                          onCollapse={() => setActiveSearchKey(null)}
-                          onChange={(v) => setFilter(col.key, v)}
-                          onClear={() => clearFilter(col.key)}
-                        />
-                      )}
                     </div>
                   </TableHead>
                 )
