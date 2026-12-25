@@ -98,11 +98,11 @@ function HeaderSearchInput({
       <button
         type="button"
         title="清空并关闭"
+        aria-label="清空并关闭搜索"
         onClick={onClear}
         className="flex size-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent"
       >
         <XIcon className="size-3.5" />
-        <span className="sr-only">清空并关闭搜索</span>
       </button>
     </div>
   )
@@ -124,6 +124,7 @@ function HeaderSearchTrigger({
     <button
       type="button"
       title="搜索"
+      aria-label={`搜索${title}`}
       disabled={disabled}
       onClick={(e) => {
         e.stopPropagation()
@@ -138,7 +139,6 @@ function HeaderSearchTrigger({
       {value && (
         <span className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-primary" />
       )}
-      <span className="sr-only">搜索{title}</span>
     </button>
   )
 }
@@ -177,10 +177,10 @@ function Pagination({
         variant="ghost"
         size="icon-sm"
         disabled={page <= 1}
+        aria-label="上一页"
         onClick={() => onChange(page - 1)}
       >
         <ChevronLeftIcon />
-        <span className="sr-only">上一页</span>
       </Button>
       {items.map((item, i) =>
         item === "…" ? (
@@ -203,10 +203,10 @@ function Pagination({
         variant="ghost"
         size="icon-sm"
         disabled={page >= totalPages}
+        aria-label="下一页"
         onClick={() => onChange(page + 1)}
       >
         <ChevronRightIcon />
-        <span className="sr-only">下一页</span>
       </Button>
     </nav>
   )
